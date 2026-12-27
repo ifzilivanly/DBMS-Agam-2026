@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DBMS Kunjungan Wisatawan Kabupaten Agam 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <!-- Header -->
+  <header class="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">DBMS Kunjungan Wisatawan Kabupaten Agam 2026</h1>
+          <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Lokal Tersimpan
+          </span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">Dinas Pariwisata Pemuda dan Olahraga (Disparpora) • Sinkron Real-Time Lintas Perangkat</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openSyncModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium border border-slate-700 transition">
+          Sinkron Tim
+        </button>
+        <button onclick="exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white transition">
+          Download Excel (.xlsx)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Kunjungan Wisata</div>
+        <div id="kpiWisata" class="text-3xl font-bold text-slate-900 mt-2 tabular-nums">0</div>
+        <div id="kpiWisataSub" class="text-xs text-slate-500 mt-1">0 lokasi • Wisnu + Wisman</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Tamu Akomodasi</div>
+        <div id="kpiAkomodasi" class="text-3xl font-bold text-slate-900 mt-2 tabular-nums">0</div>
+        <div id="kpiAkomodasiSub" class="text-xs text-slate-500 mt-1">0 hotel/homestay/penginapan</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Wisman Objek Wisata</div>
+        <div id="kpiWisman" class="text-3xl font-bold text-slate-900 mt-2 tabular-nums">0</div>
+        <div class="text-xs text-slate-500 mt-1">Akumulasi Jan–Des 2026</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cakupan Kecamatan</div>
+        <div class="text-3xl font-bold text-slate-900 mt-2 tabular-nums">16</div>
+        <div class="text-xs text-slate-500 mt-1">Kabupaten Agam</div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-1.5" id="tabBar">
+        <button data-tab="dashboard" onclick="switchTab('dashboard')" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white">Dashboard</button>
+        <button data-tab="input" onclick="switchTab('input')" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Input Bulanan</button>
+        <button data-tab="wisata" onclick="switchTab('wisata')" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Objek Wisata</button>
+        <button data-tab="akomodasi" onclick="switchTab('akomodasi')" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Hotel &amp; Homestay</button>
+        <button data-tab="logs" onclick="switchTab('logs')" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Log Aktivitas</button>
+      </div>
+      <button onclick="openAddLocationModal()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition">
+        + Tambah Lokasi
+      </button>
+    </div>
+
+    <!-- Tab: Dashboard -->
+    <section id="tab-dashboard" class="space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900 mb-4">Tren Kunjungan Bulanan (Wisata vs Akomodasi)</h2>
+        <div class="h-72"><canvas id="trendChart"></canvas></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Top 10 Objek Wisata</h3>
+          <div id="topWisataList" class="divide-y divide-slate-100 text-sm"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Top 10 Hotel &amp; Homestay</h3>
+          <div id="topAkomodasiList" class="divide-y divide-slate-100 text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Input Bulanan -->
+    <section id="tab-input" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+          <select id="inputCategory" onchange="populateInputLocations()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <option value="wisata">Objek Wisata</option>
+            <option value="akomodasi">Hotel &amp; Homestay</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Kecamatan</label>
+          <select id="inputKec" onchange="populateInputLocations()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Lokasi</label>
+          <select id="inputLocation" onchange="loadInputValues()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Bulan (2026)</label>
+          <select id="inputMonth" onchange="loadInputValues()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+        </div>
+      </div>
+      <div id="inputFieldsWisata" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Wisatawan Nusantara (Wisnu)</label>
+          <input id="valWisnu" type="number" min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Wisatawan Mancanegara (Wisman)</label>
+          <input id="valWisman" type="number" min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+        </div>
+      </div>
+      <div id="inputFieldsAkomodasi" class="hidden">
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah Tamu Menginap (Orang)</label>
+        <input id="valAkomodasi" type="number" min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+      </div>
+      <div class="flex justify-end">
+        <button onclick="saveMonthlyInput()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">
+          Simpan &amp; Sinkronkan
+        </button>
+      </div>
+    </section>
+
+    <!-- Tab: Objek Wisata -->
+    <section id="tab-wisata" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap gap-3 justify-between items-center">
+        <h2 class="text-base font-bold">Daftar Objek Wisata</h2>
+        <div class="flex gap-2 flex-wrap">
+          <select id="filterKecWisata" onchange="renderTables()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm"></select>
+          <input id="searchWisata" oninput="renderTables()" placeholder="Cari objek wisata..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-600 border-b">
+            <tr>
+              <th class="py-2.5 px-3">No</th>
+              <th class="py-2.5 px-3">Nama Objek Wisata</th>
+              <th class="py-2.5 px-3">Kecamatan</th>
+              <th class="py-2.5 px-3 text-right">Wisnu</th>
+              <th class="py-2.5 px-3 text-right">Wisman</th>
+              <th class="py-2.5 px-3 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody id="wisataTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab: Akomodasi -->
+    <section id="tab-akomodasi" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap gap-3 justify-between items-center">
+        <h2 class="text-base font-bold">Daftar Hotel, Homestay &amp; Penginapan</h2>
+        <div class="flex gap-2 flex-wrap">
+          <select id="filterKecAkomodasi" onchange="renderTables()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm"></select>
+          <input id="searchAkomodasi" oninput="renderTables()" placeholder="Cari penginapan..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-600 border-b">
+            <tr>
+              <th class="py-2.5 px-3">No</th>
+              <th class="py-2.5 px-3">Nama Fasilitas</th>
+              <th class="py-2.5 px-3">Kecamatan</th>
+              <th class="py-2.5 px-3 text-right">Total Tamu</th>
+            </tr>
+          </thead>
+          <tbody id="akomodasiTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab: Logs -->
+    <section id="tab-logs" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <h2 class="text-base font-bold mb-3">Log Aktivitas</h2>
+      <div id="logsList" class="divide-y divide-slate-100 text-sm"></div>
+    </section>
+  </main>
+
+  <!-- Modal Sinkron Tim -->
+  <div id="syncModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-start justify-between border-b pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Sinkronisasi Tim (Tanpa Firebase)</h3>
+          <p class="text-xs text-slate-500">Real-Time Lintas Perangkat + Backup/Transfer JSON</p>
+    // LIVE SYNC (ntfy.sh - Delta Sync agar tidak terpotong batas 4KB)
+    function getTopicName(room) {
+      return 'agam_dbms_2026_' + String(room || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    }
+
+    function applyRemoteEnvelope(env, force = false) {
+      if (!env || !env.message) return false;
+      if (env.id && env.id === lastAppliedMsgId && !force) return false;
+      try {
+        const payload = JSON.parse(env.message);
+        if (!payload || payload.sender === clientId) return false;
+
+        // 1. Delta update untuk 1 lokasi & 1 bulan (ringan, < 200 byte)
+        if (payload.type === 'DELTA_UPDATE') {
+          const { cat, id, m, wisnu, wisman, count, log } = payload;
+          let changed = false;
+          if (cat === 'wisata') {
+            const item = state.wisata.find(x => x.id === id);
+            if (item) {
+              item.wisnu[m] = Number(wisnu || 0);
+              item.wisman[m] = Number(wisman || 0);
+              changed = true;
+            }
+          } else if (cat === 'akomodasi') {
+            const item = state.akomodasi.find(x => x.id === id);
+            if (item) {
+              item.counts[m] = Number(count || 0);
+              changed = true;
+            }
+          }
+          if (changed) {
+            if (log) addLog('[Tim] ' + log);
+            state.updatedAt = Math.max(Number(state.updatedAt || 0), Number(payload.ts || Date.now()));
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+            lastAppliedMsgId = env.id || lastAppliedMsgId;
+            if (env.time) lastAppliedServerTime = Math.max(lastAppliedServerTime, Number(env.time));
+            renderAll();
+            return true;
+          }
+        }
+
+        // 2. Delta tambah lokasi baru
+        if (payload.type === 'ADD_LOC' && payload.item) {
+          const arr = payload.cat === 'wisata' ? state.wisata : state.akomodasi;
+          if (!arr.some(x => x.id === payload.item.id)) {
+            arr.push(payload.item);
+            if (payload.log) addLog('[Tim] ' + payload.log);
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+            lastAppliedMsgId = env.id || lastAppliedMsgId;
+            renderAll();
+            return true;
+          }
+        }
+
+        // 3. Delta reset semua ke 0
+        if (payload.type === 'RESET_ALL') {
+          state.wisata.forEach(w => { w.wisnu = zeros12(); w.wisman = zeros12(); });
+          state.akomodasi.forEach(a => { a.counts = zeros12(); });
+          addLog('[Tim] Reset semua kunjungan ke 0');
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+          lastAppliedMsgId = env.id || lastAppliedMsgId;
+          renderAll();
+          return true;
+        }
+
+        // 4. Compact snapshot (hanya angka > 0, jauh di bawah 4KB)
+        if (payload.type === 'COMPACT_SYNC' && payload.data) {
+          state.wisata.forEach(w => { w.wisnu = zeros12(); w.wisman = zeros12(); });
+          state.akomodasi.forEach(a => { a.counts = zeros12(); });
+          for (const [id, m, wn, wm] of (payload.data.w || [])) {
+            const item = state.wisata.find(x => x.id === id);
+            if (item) { item.wisnu[m] = wn; item.wisman[m] = wm; }
+          }
+          for (const [id, m, c] of (payload.data.a || [])) {
+            const item = state.akomodasi.find(x => x.id === id);
+            if (item) { item.counts[m] = c; }
+          }
+          state.updatedAt = Date.now();
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+          lastAppliedMsgId = env.id || lastAppliedMsgId;
+          renderAll();
+          return true;
+        }
+
+        // 5. Fallback FULL_SYNC lama jika masih ada
+        if (payload.type === 'FULL_SYNC' && payload.state && Array.isArray(payload.state.wisata) && Array.isArray(payload.state.akomodasi)) {
+          const envTime = Number(env.time || 0);
+          const remoteTs = Number(payload.state.updatedAt || 0);
+          const localTs = Number(state.updatedAt || 0);
+          if (force || (envTime > lastAppliedServerTime) || (remoteTs > localTs)) {
+            state = payload.state;
+            if (!Array.isArray(state.logs)) state.logs = [];
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+            lastAppliedMsgId = env.id || lastAppliedMsgId;
+            if (envTime > lastAppliedServerTime) lastAppliedServerTime = envTime;
+            renderAll();
+            return true;
+          }
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function sendLivePayload(obj) {
+      if (!liveRoom) return Promise.resolve(false);
+      const topic = getTopicName(liveRoom);
+      return fetch(`https://ntfy.sh/${topic}`, {
+        method: 'POST',
+        body: JSON.stringify({ sender: clientId, ts: Date.now(), ...obj })
+      }).then(r => r.ok).catch(() => false);
+    }
+
+    function buildCompactData() {
+      const w = [], a = [];
+      for (const item of state.wisata) {
+        for (let m = 0; m < 12; m++) {
+          if (item.wisnu[m] || item.wisman[m]) w.push([item.id, m, item.wisnu[m], item.wisman[m]]);
+        }
+      }
+      for (const item of state.akomodasi) {
+        for (let m = 0; m < 12; m++) {
+          if (item.counts[m]) a.push([item.id, m, item.counts[m]]);
+        }
+      }
+      return { w, a };
+    }
+      }
+      return list;
+    }
+
+    function buildInitialAkomodasi() {
+      const list = [];
+      let id = 1;
+      for (const kec of KECAMATAN) {
+        for (const name of (AKOMODASI_NAMES[kec] || [])) {
+          list.push({ id: 'a_' + (id++), name, kec, counts: zeros12() });
+        }
+      }
+      return list;
+    }
+
+    const INITIAL_WISATA = buildInitialWisata();
+    const INITIAL_AKOMODASI = buildInitialAkomodasi();
+    const cloneData = (d) => JSON.parse(JSON.stringify(d));
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.wisata) && Array.isArray(parsed.akomodasi)) {
+            return { wisata: parsed.wisata, akomodasi: parsed.akomodasi, logs: parsed.logs || [], updatedAt: parsed.updatedAt || Date.now() };
+          }
+        }
+      } catch (_) {}
+      return { wisata: cloneData(INITIAL_WISATA), akomodasi: cloneData(INITIAL_AKOMODASI), logs: [], updatedAt: Date.now() };
+    }
+
+    let state = loadInitialState();
+    let trendChartInstance = null;
+    let liveRoom = localStorage.getItem(ROOM_KEY) || DEFAULT_LIVE_ROOM;
+    let eventSource = null;
+    let pollTimer = null;
+    let lastAppliedMsgId = '';
+    let lastAppliedServerTime = 0;
+    const clientId = 'c_' + Math.random().toString(36).slice(2, 10);
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-lg ${isError ? 'bg-rose-600' : 'bg-slate-900'}`;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function saveState(publish = true) {
+      state.updatedAt = Date.now();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      renderAll();
+      if (publish) publishLiveUpdate();
+    }
+
+    function addLog(text) {
+      state.logs.unshift({ time: new Date().toLocaleTimeString('id-ID'), text });
+      state.logs = state.logs.slice(0, 50);
+    }
+
+    // LIVE SYNC (ntfy.sh - SSE + Polling Backup + Force Sync)
+    function getTopicName(room) {
+      return 'agam_dbms_2026_' + String(room || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    }
+
+    function applyRemoteEnvelope(env, force = false) {
+      if (!env || !env.message) return false;
+      if (env.id && env.id === lastAppliedMsgId && !force) return false;
+      try {
+        const payload = JSON.parse(env.message);
+        if (!payload || payload.sender === clientId) return false;
+        if (payload.type === 'FULL_SYNC' && payload.state && Array.isArray(payload.state.wisata) && Array.isArray(payload.state.akomodasi)) {
+          const envTime = Number(env.time || 0);
+          const remoteTs = Number(payload.state.updatedAt || 0);
+          const localTs = Number(state.updatedAt || 0);
+          const shouldApply = force || (envTime > lastAppliedServerTime) || (remoteTs > localTs);
+          if (shouldApply) {
+            state = payload.state;
+            if (!Array.isArray(state.logs)) state.logs = [];
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+            lastAppliedMsgId = env.id || lastAppliedMsgId;
+            if (envTime > lastAppliedServerTime) lastAppliedServerTime = envTime;
+            renderAll();
+            return true;
+          }
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    async function pullLatestFromRoom(showFeedback = false) {
+      if (!liveRoom) return;
+      const topic = getTopicName(liveRoom);
+      const statusEl = document.getElementById('liveRoomStatus');
+      try {
+        const res = await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=48h`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        const lines = text.trim().split('\n').filter(Boolean);
+        let updated = false;
+        for (const line of lines) {
+          try {
+            const env = JSON.parse(line);
+            if (env.event && env.event !== 'message') continue;
+            if (applyRemoteEnvelope(env, false)) updated = true;
+          } catch (_) {}
+        }
+        if (statusEl) statusEl.textContent = `Status: Live (${liveRoom}) • Cek terakhir ${new Date().toLocaleTimeString('id-ID')}`;
+        if (updated) showToast('Data terbaru ditarik dari perangkat tim');
+        else if (showFeedback) showToast('Tidak ada kiriman baru (klik Paksa Kirim di HP pengirim jika jam beda)');
+      } catch (_) {
+        if (statusEl) statusEl.textContent = `Status: Gagal terhubung ke ntfy.sh (${liveRoom})`;
+        if (showFeedback) showToast('Gagal menarik data ruang live', true);
+      }
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById('statusBadge');
+      const status = document.getElementById('liveRoomStatus');
+      if (liveRoom) {
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span> Live (${liveRoom})`;
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30';
+        if (status) status.textContent = `Status: Real-Time Live (${liveRoom}) • Auto-Sync Aktif`;
+      } else {
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Lokal Tersimpan`;
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        if (status) status.textContent = 'Status: Belum terhubung ke ruang live';
+      }
+    }
+
+    function connectLiveRoom(room) {
+      if (eventSource) { eventSource.close(); eventSource = null; }
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (!room) { updateSyncBadge(); return; }
+      const topic = getTopicName(room);
+      try {
+        eventSource = new EventSource(`https://ntfy.sh/${topic}/sse`);
+        eventSource.onmessage = (ev) => {
+          try {
+            const env = JSON.parse(ev.data);
+            if (applyRemoteEnvelope(env, false)) {
+              showToast('Data diperbarui secara real-time dari perangkat tim');
+            }
+          } catch (_) {}
+        };
+      } catch (_) {}
+      pullLatestFromRoom(false);
+      pollTimer = setInterval(() => pullLatestFromRoom(false), 10000);
+      updateSyncBadge();
+    }
+
+    function activateLiveRoom() {
+      const val = document.getElementById('liveRoomInput').value.trim() || DEFAULT_LIVE_ROOM;
+      liveRoom = val;
+      localStorage.setItem(ROOM_KEY, liveRoom);
+      connectLiveRoom(liveRoom);
+      showToast(`Ruang Live aktif: ${liveRoom}`);
+    }
+
+    function publishLiveUpdate() {
+      return sendLivePayload({ type: 'COMPACT_SYNC', data: buildCompactData() });
+    }
+
+    async function forcePublishNow() {
+      state.updatedAt = Date.now();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      const ok = await publishLiveUpdate();
+      if (ok) showToast('Data ringkas berhasil dikirim ke ruang live');
+      else showToast('Gagal mengirim ke ruang live', true);
+    }
+
+    // Tabs & UI
+    function switchTab(tab) {
+      for (const el of document.querySelectorAll('[id^="tab-"]')) el.classList.add('hidden');
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      for (const btn of document.querySelectorAll('.tab-btn')) {
+        const active = btn.dataset.tab === tab;
+        btn.className = `tab-btn px-4 py-2 rounded-xl text-sm font-semibold ${active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`;
+      }
+      if (tab === 'input') populateInputLocations();
+      if (tab === 'dashboard') renderChart();
+    }
+
+    function populateSelects() {
+      const monthSel = document.getElementById('inputMonth');
+      monthSel.innerHTML = MONTHS.map((m, i) => `<option value="${i}">${m} 2026</option>`).join('');
+
+      const kecOptions = `<option value="">Semua Kecamatan</option>` + KECAMATAN.map(k => `<option value="${k}">${k}</option>`).join('');
+      document.getElementById('inputKec').innerHTML = kecOptions;
+      document.getElementById('filterKecWisata').innerHTML = kecOptions;
+      document.getElementById('filterKecAkomodasi').innerHTML = kecOptions;
+      document.getElementById('newLocKec').innerHTML = KECAMATAN.map(k => `<option value="${k}">${k}</option>`).join('');
+    }
+
+    function populateInputLocations() {
+      const cat = document.getElementById('inputCategory').value;
+      const kec = document.getElementById('inputKec')?.value || '';
+      const baseList = cat === 'wisata' ? state.wisata : state.akomodasi;
+      const list = kec ? baseList.filter(item => item.kec === kec) : baseList;
+      const locSel = document.getElementById('inputLocation');
+      if (!list.length) {
+        locSel.innerHTML = `<option value="">Tidak ada lokasi di kecamatan ini</option>`;
+      } else {
+        locSel.innerHTML = list.map(item => `<option value="${item.id}">${item.kec} — ${item.name}</option>`).join('');
+      }
+      document.getElementById('inputFieldsWisata').classList.toggle('hidden', cat !== 'wisata');
+      document.getElementById('inputFieldsAkomodasi').classList.toggle('hidden', cat !== 'akomodasi');
+      loadInputValues();
+    }
+
+    function loadInputValues() {
+      const cat = document.getElementById('inputCategory').value;
+      const id = document.getElementById('inputLocation').value;
+      const m = Number(document.getElementById('inputMonth').value || 0);
+      if (cat === 'wisata') {
+        const item = state.wisata.find(x => x.id === id);
+        document.getElementById('valWisnu').value = item ? (item.wisnu[m] || 0) : 0;
+        document.getElementById('valWisman').value = item ? (item.wisman[m] || 0) : 0;
+      } else {
+        const item = state.akomodasi.find(x => x.id === id);
+        document.getElementById('valAkomodasi').value = item ? (item.counts[m] || 0) : 0;
+      }
+    }
+
+    function saveMonthlyInput() {
+      const cat = document.getElementById('inputCategory').value;
+      const id = document.getElementById('inputLocation').value;
+      const m = Number(document.getElementById('inputMonth').value || 0);
+      if (cat === 'wisata') {
+        const item = state.wisata.find(x => x.id === id);
+        if (!item) return;
+        item.wisnu[m] = Math.max(0, Number(document.getElementById('valWisnu').value || 0));
+        item.wisman[m] = Math.max(0, Number(document.getElementById('valWisman').value || 0));
+        const log = `Input wisata ${item.name} (${MONTHS[m]}): Wisnu ${item.wisnu[m]}, Wisman ${item.wisman[m]}`;
+        addLog(log);
+        saveState(false);
+        sendLivePayload({ type: 'DELTA_UPDATE', cat: 'wisata', id, m, wisnu: item.wisnu[m], wisman: item.wisman[m], log });
+      } else {
+        const item = state.akomodasi.find(x => x.id === id);
+        if (!item) return;
+        item.counts[m] = Math.max(0, Number(document.getElementById('valAkomodasi').value || 0));
+        const log = `Input akomodasi ${item.name} (${MONTHS[m]}): ${item.counts[m]} tamu`;
+        addLog(log);
+        saveState(false);
+        sendLivePayload({ type: 'DELTA_UPDATE', cat: 'akomodasi', id, m, count: item.counts[m], log });
+      }
+      showToast('Data tersimpan & disinkronkan');
+    }
+
+    function sumArr(arr) { return (arr || []).reduce((a, b) => a + Number(b || 0), 0); }
+
+    function renderKPIs() {
+      let totalWisnu = 0, totalWisman = 0;
+      for (const w of state.wisata) { totalWisnu += sumArr(w.wisnu); totalWisman += sumArr(w.wisman); }
+      let totalAkom = 0;
+      for (const a of state.akomodasi) totalAkom += sumArr(a.counts);
+
+      document.getElementById('kpiWisata').textContent = (totalWisnu + totalWisman).toLocaleString('id-ID');
+      document.getElementById('kpiWisataSub').textContent = `${state.wisata.length} lokasi • Wisnu + Wisman`;
+      document.getElementById('kpiAkomodasi').textContent = totalAkom.toLocaleString('id-ID');
+      document.getElementById('kpiAkomodasiSub').textContent = `${state.akomodasi.length} hotel/homestay/penginapan`;
+      document.getElementById('kpiWisman').textContent = totalWisman.toLocaleString('id-ID');
+    }
+
+    function renderTopLists() {
+      const topW = [...state.wisata].map(w => ({ ...w, total: sumArr(w.wisnu) + sumArr(w.wisman) })).sort((a, b) => b.total - a.total).slice(0, 10);
+      document.getElementById('topWisataList').innerHTML = topW.map((w, i) => `
+        <div class="py-2 flex items-center justify-between gap-2">
+          <span class="truncate"><strong class="text-slate-400 mr-1.5">${i + 1}.</strong>${w.name} <span class="text-xs text-slate-400">(${w.kec})</span></span>
+          <span class="font-semibold tabular-nums">${w.total.toLocaleString('id-ID')}</span>
+        </div>`).join('');
+
+      const topA = [...state.akomodasi].map(a => ({ ...a, total: sumArr(a.counts) })).sort((a, b) => b.total - a.total).slice(0, 10);
+      document.getElementById('topAkomodasiList').innerHTML = topA.map((a, i) => `
+        <div class="py-2 flex items-center justify-between gap-2">
+          <span class="truncate"><strong class="text-slate-400 mr-1.5">${i + 1}.</strong>${a.name} <span class="text-xs text-slate-400">(${a.kec})</span></span>
+          <span class="font-semibold tabular-nums">${a.total.toLocaleString('id-ID')}</span>
+        </div>`).join('');
+    }
+
+    function renderTables() {
+      const kecW = document.getElementById('filterKecWisata').value;
+      const qW = (document.getElementById('searchWisata').value || '').toLowerCase();
+      const rowsW = state.wisata.filter(w => (!kecW || w.kec === kecW) && (!qW || w.name.toLowerCase().includes(qW) || w.kec.toLowerCase().includes(qW)));
+      document.getElementById('wisataTableBody').innerHTML = rowsW.map((w, i) => {
+        const wn = sumArr(w.wisnu), wm = sumArr(w.wisman);
+        return `<tr>
+          <td class="py-2 px-3 text-slate-500">${i + 1}</td>
+          <td class="py-2 px-3 font-medium">${w.name}</td>
+          <td class="py-2 px-3 text-slate-500 text-xs">${w.kec}</td>
+          <td class="py-2 px-3 text-right tabular-nums">${wn.toLocaleString('id-ID')}</td>
+          <td class="py-2 px-3 text-right tabular-nums">${wm.toLocaleString('id-ID')}</td>
+          <td class="py-2 px-3 text-right font-semibold tabular-nums">${(wn + wm).toLocaleString('id-ID')}</td>
+        </tr>`;
+      }).join('');
+
+      const kecA = document.getElementById('filterKecAkomodasi').value;
+      const qA = (document.getElementById('searchAkomodasi').value || '').toLowerCase();
+      const rowsA = state.akomodasi.filter(a => (!kecA || a.kec === kecA) && (!qA || a.name.toLowerCase().includes(qA) || a.kec.toLowerCase().includes(qA)));
+      document.getElementById('akomodasiTableBody').innerHTML = rowsA.map((a, i) => {
+        const t = sumArr(a.counts);
+        return `<tr>
+          <td class="py-2 px-3 text-slate-500">${i + 1}</td>
+          <td class="py-2 px-3 font-medium">${a.name}</td>
+          <td class="py-2 px-3 text-slate-500 text-xs">${a.kec}</td>
+          <td class="py-2 px-3 text-right font-semibold tabular-nums">${t.toLocaleString('id-ID')}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderLogs() {
+      const el = document.getElementById('logsList');
+      if (!state.logs.length) { el.innerHTML = '<div class="py-4 text-slate-400">Belum ada aktivitas tercatat.</div>'; return; }
+      el.innerHTML = state.logs.map(l => `<div class="py-2 flex justify-between gap-3"><span>${l.text}</span><span class="text-xs text-slate-400 shrink-0">${l.time}</span></div>`).join('');
+    }
+
+    function renderChart() {
+      const wMonthly = zeros12(), aMonthly = zeros12();
+      for (const w of state.wisata) for (let i = 0; i < 12; i++) wMonthly[i] += Number(w.wisnu[i] || 0) + Number(w.wisman[i] || 0);
+      for (const a of state.akomodasi) for (let i = 0; i < 12; i++) aMonthly[i] += Number(a.counts[i] || 0);
+
+      const ctx = document.getElementById('trendChart');
+      if (trendChartInstance) trendChartInstance.destroy();
+      trendChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: MONTHS,
+          datasets: [
+            { label: 'Objek Wisata', data: wMonthly, borderColor: '#059669', backgroundColor: 'rgba(5,150,105,0.12)', fill: true, tension: 0.3 },
+            { label: 'Akomodasi', data: aMonthly, borderColor: '#0284c7', backgroundColor: 'rgba(2,132,199,0.10)', fill: true, tension: 0.3 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderTopLists();
+      renderTables();
+      renderLogs();
+      if (!document.getElementById('tab-dashboard').classList.contains('hidden')) renderChart();
+    }
+
+    // Modals & Actions
+    function openSyncModal() {
+      document.getElementById('liveRoomInput').value = liveRoom || DEFAULT_LIVE_ROOM;
+      updateSyncBadge();
+      const m = document.getElementById('syncModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeSyncModal() {
+      const m = document.getElementById('syncModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function openAddLocationModal() {
+      const m = document.getElementById('addLocModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeAddLocationModal() {
+      const m = document.getElementById('addLocModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function saveNewLocation() {
+      const cat = document.getElementById('newLocCategory').value;
+      const kec = document.getElementById('newLocKec').value;
+      const name = document.getElementById('newLocName').value.trim();
+      if (!name) return showToast('Nama lokasi wajib diisi', true);
+      const item = cat === 'wisata'
+        ? { id: 'w_' + Date.now(), name, kec, wisnu: zeros12(), wisman: zeros12() }
+        : { id: 'a_' + Date.now(), name, kec, counts: zeros12() };
+      if (cat === 'wisata') state.wisata.push(item);
+      else state.akomodasi.push(item);
+      const log = `Tambah lokasi ${cat}: ${name} (${kec})`;
+      addLog(log);
+      document.getElementById('newLocName').value = '';
+      closeAddLocationModal();
+      saveState(false);
+      sendLivePayload({ type: 'ADD_LOC', cat, item, log });
+      showToast('Lokasi ditambahkan & disinkronkan');
+    }
+
+    function resetAllCountsToZero() {
+      state.wisata.forEach(w => { w.wisnu = zeros12(); w.wisman = zeros12(); });
+      state.akomodasi.forEach(a => { a.counts = zeros12(); });
+      addLog('Reset semua jumlah kunjungan ke 0');
+      saveState(false);
+      sendLivePayload({ type: 'RESET_ALL' });
+      showToast('Semua jumlah kunjungan direset ke 0');
+    }
+
+    function exportJsonPackage() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `dbms-agam-2026-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    function importJsonPackage(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          if (!Array.isArray(parsed.wisata) || !Array.isArray(parsed.akomodasi)) return showToast('Format JSON tidak valid', true);
+          state = { wisata: parsed.wisata, akomodasi: parsed.akomodasi, logs: parsed.logs || [], updatedAt: Date.now() };
+          addLog('Import paket data JSON');
+          saveState(true);
+          showToast('Paket JSON berhasil diimpor');
+        } catch (_) {
+          showToast('Gagal membaca JSON', true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function createSnapshotCode() {
+      const code = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+      const box = document.getElementById('snapshotBox');
+      box.value = code;
+      navigator.clipboard?.writeText(code).catch(() => {});
+      showToast('Kode snapshot dibuat & disalin');
+    }
+
+    function applySnapshotCode() {
+      const raw = document.getElementById('snapshotBox').value.trim();
+      if (!raw) return showToast('Tempel kode snapshot dulu', true);
+      try {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        if (!Array.isArray(parsed.wisata) || !Array.isArray(parsed.akomodasi)) return showToast('Kode snapshot tidak valid', true);
+        state = { wisata: parsed.wisata, akomodasi: parsed.akomodasi, logs: parsed.logs || [], updatedAt: Date.now() };
+        addLog('Terapkan kode snapshot');
+        saveState(true);
+        showToast('Kode snapshot diterapkan');
+      } catch (_) {
+        showToast('Gagal mendekode snapshot', true);
+      }
+    }
+
+    function exportExcel() {
+      const wb = XLSX.utils.book_new();
+      const wRows = state.wisata.map((w, i) => {
+        const wn = sumArr(w.wisnu), wm = sumArr(w.wisman);
+        return { No: i + 1, Kecamatan: w.kec, 'Objek Wisata': w.name, Wisnu: wn, Wisman: wm, Total: wn + wm };
+      });
+      const aRows = state.akomodasi.map((a, i) => ({
+        No: i + 1, Kecamatan: a.kec, 'Fasilitas Akomodasi': a.name, 'Total Tamu': sumArr(a.counts)
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(wRows), 'Objek Wisata');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(aRows), 'Hotel & Homestay');
+      XLSX.writeFile(wb, 'DBMS_Kunjungan_Wisatawan_Agam_2026.xlsx');
+    }
+
+    // Init
+    populateSelects();
+    renderAll();
+    connectLiveRoom(liveRoom);
+  </script>
+</body>
+</html>
